@@ -24,6 +24,6 @@ PyYAML==5.4.1
 ipython==7.31.0
 
 # Development / testing dependencies (lower risk)
-pytest==7.0.0
+pytest==9.0.2
 black==21.12b0
 flake8==4.0.1
