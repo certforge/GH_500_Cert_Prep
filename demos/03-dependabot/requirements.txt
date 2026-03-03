@@ -9,7 +9,7 @@ Django==3.2.12
 
 # CVE-2023-28370 — Tornado open redirect
 # Fixed in 6.3.2
-tornado==6.3.1
+tornado==6.5
 
 # CVE-2022-23491 — Pillow buffer overflow
 # Fixed in 9.0.1
