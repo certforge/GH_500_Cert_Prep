@@ -1,0 +1,184 @@
+# CodeQL Analysis Workflow
+# Documentation: https://docs.github.com/en/code-security/code-scanning/creating-an-advanced-setup-for-code-scanning
+#
+# This is the ADVANCED SETUP workflow — use this when you need:
+# - Custom build commands (autobuild fails)
+# - Custom query suites
+# - Multiple language analysis
+# - Schedule control
+#
+# For most repositories, consider the Default Setup (no workflow file needed):
+# Settings → Code security and analysis → Code scanning → Set up → Default
+
+name: CodeQL Analysis
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - "release/**"
+    paths-ignore:
+      # Don't trigger on documentation-only changes
+      - "**/*.md"
+      - "docs/**"
+      - ".github/**"
+
+  pull_request:
+    branches:
+      - main
+      - develop
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+
+  schedule:
+    # Run weekly on Monday at 2:00 AM UTC
+    # Scheduled scans catch new queries even when code hasn't changed
+    # This is the GitHub-recommended pattern for CodeQL
+    - cron: '0 2 * * 1'
+
+  workflow_dispatch:  # Allow manual trigger from the Actions UI
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+
+    # Use the appropriate runner for the language:
+    # - ubuntu-latest: works for most languages
+    # - macos-latest: REQUIRED for Swift — do not use ubuntu for Swift
+    # - windows-latest: Required for some .NET/C++ builds
+    runs-on: ${{ (matrix.language == 'swift' && 'macos-latest') || 'ubuntu-latest' }}
+
+    timeout-minutes: 360  # CodeQL analysis can take a long time for large codebases
+
+    permissions:
+      actions: read         # Required to read workflow run information
+      contents: read        # Required to read source code
+      security-events: write  # Required to upload code scanning results to GitHub
+
+    strategy:
+      fail-fast: false  # Continue analyzing other languages if one fails
+      matrix:
+        include:
+          # ── JavaScript / TypeScript ──────────────────────────────────────
+          # No build step required
+          - language: javascript-typescript
+            build-mode: none
+
+          # ── Python ───────────────────────────────────────────────────────
+          # No build step required
+          - language: python
+            build-mode: none
+
+          # ── Go ───────────────────────────────────────────────────────────
+          # No build step required
+          - language: go
+            build-mode: none
+
+          # ── Java / Kotlin ────────────────────────────────────────────────
+          # Requires a build step
+          # - language: java-kotlin
+          #   build-mode: autobuild
+          #   # If autobuild fails, use:
+          #   # build-mode: manual
+
+          # ── C# ───────────────────────────────────────────────────────────
+          # Requires a build step
+          # - language: csharp
+          #   build-mode: autobuild
+
+          # ── C / C++ ──────────────────────────────────────────────────────
+          # Requires a build step
+          # - language: c-cpp
+          #   build-mode: autobuild
+
+          # ── Ruby ─────────────────────────────────────────────────────────
+          # No build step required
+          # - language: ruby
+          #   build-mode: none
+
+          # ── Swift ────────────────────────────────────────────────────────
+          # Requires a build step; MUST use macos-latest runner
+          # - language: swift
+          #   build-mode: autobuild
+
+    steps:
+      # ── Step 1: Checkout ────────────────────────────────────────────────
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── Step 2: Set up language-specific dependencies (if needed) ────────
+      # For Python: install dependencies so CodeQL can analyze imports
+      - name: Set up Python dependencies
+        if: matrix.language == 'python'
+        run: |
+          if [ -f requirements.txt ]; then
+            pip install -r requirements.txt
+          fi
+
+      # ── Step 3: Initialize CodeQL ────────────────────────────────────────
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v3
+        with:
+          languages: ${{ matrix.language }}
+
+          # ── Query Suite Selection ────────────────────────────────────────
+          # Option 1: Use a built-in query suite (recommended)
+          # security-extended: ~400 queries, broader than default, some lower confidence
+          # security-and-quality: ~500 queries, adds maintainability checks
+          # Omit to use the default 'code-scanning' suite (~300 high-precision queries)
+          queries: security-extended
+
+          # Option 2: Use a configuration file for fine-grained control
+          # config-file: ./.github/codeql-config.yml
+
+          # ── External Query Packs ─────────────────────────────────────────
+          # Reference additional query packs from GHCR
+          # packs:
+          #   - my-org/my-security-queries@v1.0.0
+
+      # ── Step 4: Build (compiled languages only) ──────────────────────────
+      # For interpreted languages (javascript-typescript, python, go, ruby),
+      # no build step is needed — CodeQL analyzes the source directly.
+
+      # Autobuild: let CodeQL try to build automatically
+      # Works for many Maven, Gradle, MSBuild, Make, and CMake projects
+      - name: Autobuild
+        uses: github/codeql-action/autobuild@v3
+        if: matrix.build-mode == 'autobuild'
+
+      # Manual build: use when autobuild fails for your project
+      # Uncomment and adapt these steps for your build system:
+      # - name: Manual build (Maven)
+      #   if: matrix.build-mode == 'manual' && matrix.language == 'java-kotlin'
+      #   run: mvn package -DskipTests -B
+
+      # - name: Manual build (CMake)
+      #   if: matrix.build-mode == 'manual' && matrix.language == 'c-cpp'
+      #   run: |
+      #     mkdir build
+      #     cmake -B build -S .
+      #     cmake --build build
+
+      # ── Step 5: Analyze ─────────────────────────────────────────────────
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v3
+        with:
+          # Category is required when running multiple language scans
+          # to prevent results from one language overwriting another
+          category: "/language:${{ matrix.language }}"
+
+          # Control when this step fails:
+          # "errors" — fail only on CodeQL engine errors (not alert severity)
+          # "warnings" — fail on warnings too
+          # "none" — never fail (useful in monitoring-only mode)
+          # Note: this is NOT related to alert severity — it's about tool execution
+          # fail-on: errors
+
+          # Upload results even if the analysis step itself fails
+          # (useful for partial results)
+          upload: true
+
+          # Output directory for SARIF files (if you need them locally too)
+          # output: ./sarif-results

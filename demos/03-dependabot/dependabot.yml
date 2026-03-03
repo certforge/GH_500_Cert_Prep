@@ -1,0 +1,168 @@
+# Dependabot configuration file
+# Documentation: https://docs.github.com/en/code-security/dependabot/dependabot-version-updates/configuration-options-for-the-dependabot.yml-file
+#
+# DEMO FILE: Copy to .github/dependabot.yml in your target repository.
+# This file demonstrates real-world Dependabot configuration patterns
+# used in production environments.
+
+version: 2
+
+updates:
+  # ─────────────────────────────────────────────────────────────────────────
+  # npm (Node.js / JavaScript / TypeScript)
+  # ─────────────────────────────────────────────────────────────────────────
+  - package-ecosystem: "npm"
+    directory: "/"           # Directory containing package.json (relative to repo root)
+                             # Use "/" for repo root, "/frontend" for a subdirectory
+
+    schedule:
+      interval: "weekly"     # daily | weekly | monthly
+      day: "monday"          # Only for weekly: monday tuesday wednesday thursday friday saturday sunday
+      time: "09:00"          # Time in UTC (unless timezone is specified below)
+      timezone: "America/Chicago"  # IANA timezone; Dependabot converts time to this timezone
+
+    # Maximum number of open PRs for version updates
+    # Default: 5 — set to 0 to disable version updates entirely (security updates still run)
+    open-pull-requests-limit: 10
+
+    # Target branch for opening PRs (default: the repository's default branch)
+    target-branch: "main"
+
+    # Group multiple package updates into a single PR
+    # This reduces PR noise for projects with many dependencies
+    groups:
+      # Group all production dependencies into one PR
+      production-dependencies:
+        dependency-type: "production"   # production | development
+        update-types:                   # Optional: further filter by semver change type
+          - "minor"
+          - "patch"
+
+      # Group all dev dependencies (test tools, linters, etc.) into one PR
+      development-dependencies:
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
+
+      # Group all major updates separately (requires manual review)
+      # major-updates:
+      #   update-types:
+      #     - "major"
+
+    # Ignore specific dependencies or version ranges
+    # Useful when a dependency has a breaking change or known issue with a new version
+    ignore:
+      # Pin lodash — major version bump breaks our custom utilities
+      - dependency-name: "lodash"
+        versions: ["5.x"]             # Semver range: x, >=4.0.0, 4.x, etc.
+
+      # Skip all major version updates for Express (breaking changes)
+      - dependency-name: "express"
+        update-types: ["version-update:semver-major"]
+
+      # Pin AWS SDK — org manages SDK upgrades separately
+      - dependency-name: "@aws-sdk/*"  # Glob patterns supported
+
+    # Only update explicitly listed dependencies (allowlist mode)
+    # When set, only these deps get version updates; all others are ignored
+    # allow:
+    #   - dependency-name: "react"
+    #   - dependency-type: "direct"    # direct | indirect | all | production | development
+
+    # PR labels to apply (must already exist in the repo)
+    labels:
+      - "dependencies"
+      - "javascript"
+
+    # PR reviewers (GitHub usernames or team slugs prefixed with org/)
+    reviewers:
+      - "security-team"         # GitHub username
+      # - "my-org/frontend-team"  # Team (org/team-slug format)
+
+    # PR assignees
+    assignees:
+      - "octocat"
+
+    # Commit message customization
+    commit-message:
+      prefix: "deps"              # Commit message prefix (e.g., "deps: bump lodash from 4.17.20 to 4.17.21")
+      include: "scope"            # Include the package scope in the message
+
+    # Auto-dismiss PRs that have been superseded by a newer version update
+    # (Only affects version update PRs — not security update PRs)
+    auto-dismissed-stale-prs: true
+
+    # Vendor directory — set to true if you check in node_modules (not recommended)
+    # vendor: false
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # pip (Python)
+  # ─────────────────────────────────────────────────────────────────────────
+  - package-ecosystem: "pip"
+    directory: "/"
+    # Dependabot reads requirements.txt, Pipfile, pyproject.toml, setup.cfg, setup.py
+
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "09:00"
+      timezone: "America/Chicago"
+
+    open-pull-requests-limit: 5
+
+    groups:
+      python-dependencies:
+        dependency-type: "production"
+        update-types:
+          - "minor"
+          - "patch"
+
+    ignore:
+      # Pin Django major version — major upgrades require significant testing
+      - dependency-name: "django"
+        update-types: ["version-update:semver-major"]
+
+    labels:
+      - "dependencies"
+      - "python"
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # GitHub Actions
+  # Always include this ecosystem — Actions updates are important for security
+  # ─────────────────────────────────────────────────────────────────────────
+  - package-ecosystem: "github-actions"
+    directory: "/"    # Always use "/" — Dependabot scans .github/workflows/ automatically
+
+    schedule:
+      interval: "weekly"
+      day: "wednesday"
+      time: "09:00"
+      timezone: "America/Chicago"
+
+    open-pull-requests-limit: 5
+
+    groups:
+      github-actions:
+        patterns:
+          - "*"         # Group ALL Actions updates into a single PR
+
+    labels:
+      - "dependencies"
+      - "github-actions"
+
+    commit-message:
+      prefix: "ci"
+
+  # ─────────────────────────────────────────────────────────────────────────
+  # Docker
+  # ─────────────────────────────────────────────────────────────────────────
+  - package-ecosystem: "docker"
+    directory: "/"     # Path to directory containing Dockerfile
+
+    schedule:
+      interval: "monthly"
+
+    labels:
+      - "dependencies"
+      - "docker"

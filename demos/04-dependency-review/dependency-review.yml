@@ -1,0 +1,134 @@
+# Dependency Review Workflow
+# Documentation: https://github.com/actions/dependency-review-action
+#
+# This workflow analyzes pull requests for newly introduced vulnerable
+# or license-incompatible dependencies.
+#
+# SETUP REQUIRED:
+# 1. Copy this file to .github/workflows/dependency-review.yml
+# 2. Configure fail-on-severity and deny-licenses for your org's policy
+# 3. Add "dependency-review" as a required status check in branch protection
+#    or Repository Rulesets
+
+name: Dependency Review
+
+on:
+  pull_request:
+    # Only run when PRs target protected branches
+    branches:
+      - main
+      - develop
+      - "release/**"
+    # Optimization: only run when dependency manifests change
+    # Remove paths filter if you want to run on every PR
+    paths:
+      - "package.json"
+      - "package-lock.json"
+      - "yarn.lock"
+      - "requirements.txt"
+      - "Pipfile"
+      - "Pipfile.lock"
+      - "pyproject.toml"
+      - "pom.xml"
+      - "build.gradle"
+      - "*.csproj"
+      - "go.mod"
+      - "go.sum"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "composer.json"
+      - "composer.lock"
+      - "Gemfile"
+      - "Gemfile.lock"
+
+permissions:
+  contents: read        # Required to read dependency graph
+  pull-requests: write  # Required to post PR comments (needed for comment-summary-in-pr)
+
+jobs:
+  dependency-review:
+    name: dependency-review
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Run Dependency Review
+        uses: actions/dependency-review-action@v4
+        with:
+          # ── Vulnerability Severity Gate ──────────────────────────────────
+          # Fail if any newly introduced dependency has a vulnerability
+          # at or above this severity level.
+          # Options: low | moderate | high | critical
+          # Recommended starting point: high
+          # Tighten to moderate once teams are comfortable with the workflow.
+          fail-on-severity: high
+
+          # ── License Enforcement ─────────────────────────────────────────
+          # Deny dependencies with these SPDX license identifiers.
+          # For commercial software, typically deny copyleft licenses.
+          # Use SPDX identifiers, not full license names.
+          # Reference: https://spdx.org/licenses/
+          deny-licenses: >-
+            GPL-2.0,
+            GPL-2.0-only,
+            GPL-2.0-or-later,
+            GPL-3.0,
+            GPL-3.0-only,
+            GPL-3.0-or-later,
+            AGPL-3.0,
+            AGPL-3.0-only,
+            AGPL-3.0-or-later,
+            LGPL-2.0,
+            LGPL-2.0-only,
+            LGPL-2.1,
+            LGPL-2.1-only
+
+          # Alternative: allowlist mode (deny everything not explicitly allowed)
+          # Safer but more maintenance overhead.
+          # Comment out deny-licenses above and uncomment this:
+          # allow-licenses: >-
+          #   MIT,
+          #   Apache-2.0,
+          #   BSD-2-Clause,
+          #   BSD-3-Clause,
+          #   ISC,
+          #   0BSD,
+          #   Unlicense
+
+          # ── Package Blocklist ───────────────────────────────────────────
+          # Deny specific packages by package URL (purl) format.
+          # Use when you want to block a specific package regardless of version.
+          # Format: pkg:{ecosystem}/{namespace}/{name}@{version}
+          # deny-packages: >-
+          #   pkg:npm/left-pad,
+          #   pkg:npm/event-stream
+
+          # ── Scope Filtering ─────────────────────────────────────────────
+          # Which dependency scopes to enforce vulnerability checking on.
+          # Options: runtime | development | unknown
+          # Use "runtime" to only fail on production dependency vulnerabilities.
+          # Use "runtime, unknown" to also check scopes GitHub couldn't determine.
+          fail-on-scopes: runtime, unknown
+
+          # ── PR Comment ──────────────────────────────────────────────────
+          # Post a summary comment on the PR with findings.
+          # Options: always | on-failure | never
+          comment-summary-in-pr: on-failure
+
+          # ── Retry Configuration ─────────────────────────────────────────
+          # Retry if GitHub hasn't finished processing the dependency snapshot.
+          # Useful for repos with large dependency graphs.
+          retry-on-snapshot-warnings: true
+          retry-on-snapshot-warnings-timeout: 120
+
+          # ── Warn vs. Fail ───────────────────────────────────────────────
+          # Set to true to warn instead of fail (useful during initial rollout).
+          # Set to false for enforcement.
+          warn-only: false
+
+          # ── Base Branch Handling ────────────────────────────────────────
+          # By default, only newly introduced vulnerabilities (not existing ones
+          # from the base branch) cause a failure. This is the correct behavior.
+          # vulnerabilities-from-base: false  # Default behavior

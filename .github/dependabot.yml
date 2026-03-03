@@ -1,0 +1,53 @@
+# Dependabot configuration for this repository itself
+# Keeps GitHub Actions workflows updated to latest versions
+# and monitors any Python/Node dependencies in the demo files.
+
+version: 2
+
+updates:
+  # Keep GitHub Actions up to date
+  # This is the most important ecosystem for this repo
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "America/Chicago"
+    labels:
+      - "dependencies"
+      - "github-actions"
+    groups:
+      github-actions-updates:
+        patterns:
+          - "*"
+
+  # Monitor npm packages in demo files
+  # (Even though demo/package.json has intentional vulnerabilities,
+  # we still want to be aware of new issues via Dependabot alerts)
+  - package-ecosystem: "npm"
+    directory: "/demos/03-dependabot"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "09:00"
+      timezone: "America/Chicago"
+    labels:
+      - "dependencies"
+      - "demo"
+    # We intentionally keep vulnerable versions for demo purposes
+    # Security update PRs will be opened but we review them as exam examples
+    open-pull-requests-limit: 5
+
+  # Monitor pip packages in demo files
+  - package-ecosystem: "pip"
+    directory: "/demos/03-dependabot"
+    schedule:
+      interval: "weekly"
+      day: "tuesday"
+      time: "09:00"
+      timezone: "America/Chicago"
+    labels:
+      - "dependencies"
+      - "demo"
+    open-pull-requests-limit: 5

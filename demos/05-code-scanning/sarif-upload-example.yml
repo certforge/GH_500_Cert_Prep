@@ -1,0 +1,149 @@
+# SARIF Upload Example Workflow
+# ================================
+# This workflow demonstrates how to run a 3rd-party SARIF-producing tool
+# (in this example, Semgrep) and upload the results to GitHub Code Scanning.
+#
+# The same pattern applies to any SARIF-compatible scanner:
+# Snyk Code, Checkmarx, Veracode, ESLint (with SARIF formatter), etc.
+#
+# Key requirements:
+# 1. The SARIF file must be version 2.1.0
+# 2. The job must have `security-events: write` permission
+# 3. Use `github/codeql-action/upload-sarif@v3` to upload
+
+name: Semgrep (3rd-party SARIF upload demo)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '0 4 * * 2'  # Tuesday 4am UTC
+
+permissions:
+  contents: read
+  # REQUIRED — without this, upload-sarif will fail with a permissions error
+  security-events: write
+  # Needed to post PR comments (optional)
+  pull-requests: read
+
+jobs:
+  semgrep:
+    name: Semgrep SARIF Scan
+    runs-on: ubuntu-latest
+
+    # Only run on events that aren't from a fork's PR (Semgrep requires token)
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+
+    container:
+      image: semgrep/semgrep  # Official Semgrep container image
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # ── Step 1: Run Semgrep and output SARIF ──────────────────────────────
+      - name: Run Semgrep scan
+        run: >
+          semgrep
+          --config auto
+          --sarif
+          --output semgrep-results.sarif
+          --metrics off
+          --severity ERROR
+          --severity WARNING
+          .
+        env:
+          # Optional: SEMGREP_APP_TOKEN for Semgrep Cloud Platform
+          # SEMGREP_APP_TOKEN: ${{ secrets.SEMGREP_APP_TOKEN }}
+          SEMGREP_RULES: "p/security-audit p/owasp-top-ten p/javascript"
+
+      # ── Step 2: Upload SARIF to GitHub Code Scanning ─────────────────────
+      # This step uploads the results so they appear in Security > Code scanning
+      - name: Upload SARIF to GitHub Code Scanning
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep-results.sarif
+
+          # Category identifies this tool's results separately from CodeQL results
+          # Using a unique category prevents results from different tools overwriting each other
+          category: semgrep
+
+          # Optional: if your SARIF locations use paths relative to a subdirectory
+          # checkout_path: ${{ github.workspace }}/src
+
+        # Always upload even if the scan step fails — partial results are better than none
+        if: always()
+
+      # ── Optional: Fail the job if Semgrep found issues ────────────────────
+      # By default, upload-sarif does NOT fail the job based on alert severity.
+      # To gate PRs on Semgrep findings, use the exit code from the scan step:
+      # - name: Check for Semgrep findings
+      #   if: steps.semgrep.outcome == 'failure'
+      #   run: exit 1
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Alternative: Upload SARIF produced by a local tool (no container)
+  # ────────────────────────────────────────────────────────────────────────────
+  upload-local-sarif:
+    name: Upload Local SARIF (Example)
+    runs-on: ubuntu-latest
+    if: false  # Disabled — remove this line to enable
+
+    permissions:
+      contents: read
+      security-events: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Example: ESLint with SARIF formatter
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install ESLint + SARIF formatter
+        run: |
+          npm install --save-dev eslint @microsoft/eslint-formatter-sarif
+
+      - name: Run ESLint
+        run: >
+          npx eslint
+          --format @microsoft/eslint-formatter-sarif
+          --output-file eslint-results.sarif
+          src/
+        continue-on-error: true  # Don't fail the job; upload results regardless
+
+      - name: Upload ESLint SARIF
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: eslint-results.sarif
+          category: eslint
+        if: always()
+
+  # ────────────────────────────────────────────────────────────────────────────
+  # Example: Upload pre-existing SARIF via API (bash / scripts)
+  # ────────────────────────────────────────────────────────────────────────────
+  # The GitHub API for SARIF upload requires:
+  # - SARIF content: gzip-compressed and base64-encoded
+  # - ref: the git ref (branch or tag) the scan was run on
+  # - commit_sha: the commit SHA the scan was run on
+  #
+  # POST /repos/{owner}/{repo}/code-scanning/sarifs
+  # {
+  #   "commit_sha": "abc123...",
+  #   "ref": "refs/heads/main",
+  #   "sarif": "<base64-encoded gzip>",
+  #   "tool_name": "Semgrep"
+  # }
+  #
+  # Via gh CLI:
+  # gh api --method POST repos/{owner}/{repo}/code-scanning/sarifs \
+  #   --field sarif="$(gzip -c results.sarif | base64)" \
+  #   --field ref="refs/heads/main" \
+  #   --field commit_sha="$(git rev-parse HEAD)" \
+  #   --field tool_name="MyTool"
