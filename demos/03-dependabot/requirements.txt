@@ -17,7 +17,7 @@ Pillow==8.4.0
 
 # CVE-2022-42969 — PyYAML ReDoS
 # Fixed in 6.0.1
-PyYAML==5.4.1
+PyYAML==6.0.3
 
 # CVE-2022-21699 — IPython arbitrary code execution
 # Fixed in 7.31.1, 8.0.1
