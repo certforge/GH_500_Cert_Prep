@@ -5,7 +5,7 @@
 
 # CVE-2022-28346, CVE-2022-28347 — Django SQL injection via Trunc/Extract
 # Fixed in 3.2.13, 4.0.4
-Django==3.2.12
+Django==6.0.3
 
 # CVE-2023-28370 — Tornado open redirect
 # Fixed in 6.3.2
