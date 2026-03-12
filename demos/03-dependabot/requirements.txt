@@ -25,5 +25,5 @@ ipython==7.31.0
 
 # Development / testing dependencies (lower risk)
 pytest==7.0.0
-black==21.12b0
+black==26.3.1
 flake8==4.0.1
