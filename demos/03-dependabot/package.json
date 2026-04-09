@@ -6,7 +6,7 @@
   "_comment": "EDUCATIONAL PURPOSE ONLY: The following dependencies contain known CVEs. They are pinned to vulnerable versions to demonstrate Dependabot alert generation for GH-500 exam preparation.",
   "dependencies": {
     "express": "4.18.1",
-    "lodash": "4.17.15",
+    "lodash": "4.18.1",
     "axios": "0.21.1",
     "node-fetch": "2.6.0",
     "minimist": "1.2.5",
